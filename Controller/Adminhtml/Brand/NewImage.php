@@ -6,6 +6,7 @@ namespace MageSuite\BrandManagement\Controller\Adminhtml\Brand;
 
 class NewImage extends \Magento\Backend\App\Action
 {
+    public const ADMIN_RESOURCE = 'MageSuite_BrandManagement::update_brands';
     public const BRANDS_MEDIA_PATH = 'brands';
 
     public function __construct(
