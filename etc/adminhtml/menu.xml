@@ -9,6 +9,6 @@
                 sortOrder="40"
                 parent="Magento_Catalog::inventory"
                 action="brands/grid/index"
-                resource="Magento_Backend::content" />
+                resource="MageSuite_BrandManagement::list_brands" />
     </menu>
 </config>
