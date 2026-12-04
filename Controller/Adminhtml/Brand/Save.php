@@ -7,6 +7,7 @@ namespace MageSuite\BrandManagement\Controller\Adminhtml\Brand;
 class Save extends \Magento\Backend\App\Action implements \Magento\Framework\App\Action\HttpPostActionInterface
 {
     public const ADMIN_RESOURCE = 'MageSuite_BrandManagement::update_brands';
+    public const ADMIN_RESOURCE_CREATE = 'MageSuite_BrandManagement::create_brands';
 
     public function __construct(
         \Magento\Backend\App\Action\Context $context,
@@ -45,5 +46,12 @@ class Save extends \Magento\Backend\App\Action implements \Magento\Framework\App
         $resultRedirect->setPath($url);
 
         return $resultRedirect;
+    }
+
+    protected function _isAllowed(): bool
+    {
+        $resource = empty($this->_request->getParam('entity_id')) ? self::ADMIN_RESOURCE_CREATE : self::ADMIN_RESOURCE;
+
+        return $this->_authorization->isAllowed($resource);
     }
 }
