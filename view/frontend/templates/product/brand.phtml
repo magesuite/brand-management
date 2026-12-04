@@ -46,12 +46,12 @@ if ($isVisible) :
     <<?= /* @noEscape */ $brandTag ?> <?= /* @noEscape */ $brandClass ?>>
     <?php if ($displayBrandImage && $brand->getBrandIconUrl()) : ?>
         <div <?= /* @noEscape */ $brandTextClass ?>>
-            <img src="<?= $escaper->escapeHtml($brand->getBrandIconUrl()) ?>" alt="<?= $escaper->escapeHtml($brand->getBrandName()) ?>"/>
+            <img src="<?= $escaper->escapeUrl($brand->getBrandIconUrl()) ?>" alt="<?= $escaper->escapeHtmlAttr($brand->getBrandName()) ?>"/>
         </div>
     <?php else : ?>
         <span <?= /* @noEscape */ $brandTextClass ?>
             <?php if ($isPDP) : ?> itemprop="brand"<?php endif ?>>
-            <?= /* @noEscape */ $brandName ?>
+            <?= $escaper->escapeHtml($brandName) ?>
         </span>
     <?php endif; ?>
     </<?= /* @noEscape */ $brandTag ?>>

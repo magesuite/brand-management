@@ -6,6 +6,8 @@ namespace MageSuite\BrandManagement\Controller\Adminhtml\Grid;
 
 class Index extends \Magento\Backend\App\Action
 {
+    public const ADMIN_RESOURCE = 'MageSuite_BrandManagement::list_brands';
+
     public function __construct(
         protected \Magento\Framework\View\Result\PageFactory $pageFactory,
         protected \MageSuite\BrandManagement\Model\Brands $brands,

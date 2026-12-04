@@ -6,6 +6,8 @@ namespace MageSuite\BrandManagement\Controller\Adminhtml\Brand;
 
 class Save extends \Magento\Backend\App\Action implements \Magento\Framework\App\Action\HttpPostActionInterface
 {
+    public const ADMIN_RESOURCE = 'MageSuite_BrandManagement::update_brands';
+    public const ADMIN_RESOURCE_CREATE = 'MageSuite_BrandManagement::create_brands';
     public const USE_DEFAULT_SCOPE = 'use_default';
 
     public function __construct(
@@ -49,6 +51,14 @@ class Save extends \Magento\Backend\App\Action implements \Magento\Framework\App
         }
 
         return $this->getRedirect($brand);
+    }
+
+    protected function _isAllowed(): bool
+    {
+        $brandData = (array)$this->request->getParam(\MageSuite\BrandManagement\Ui\DataProvider\Brand\Form\BrandDataProvider::BRAND_DATA_SCOPE, []);
+        $resource = empty($brandData['entity_id']) ? self::ADMIN_RESOURCE_CREATE : self::ADMIN_RESOURCE;
+
+        return $this->_authorization->isAllowed($resource);
     }
 
     protected function getBrand(int $brandId, int $storeId): \MageSuite\BrandManagement\Api\Data\BrandsInterface

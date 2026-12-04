@@ -6,6 +6,7 @@ namespace MageSuite\BrandManagement\Controller\Adminhtml\Brand;
 
 class Delete extends \Magento\Backend\App\Action
 {
+    public const ADMIN_RESOURCE = 'MageSuite_BrandManagement::delete_brands';
     public const PARAM_ENTITY_ID = 'entity_id';
 
     public function __construct(
