@@ -87,7 +87,7 @@ Adds a `brands` EAV entity managed under Catalog > Brands (UI-component grid, fo
 - Config: `brand_management/brands_overview_page_seo/meta_title|meta_description|meta_robots` (no defaults); `brand_management/sitemap/enabled` `1`, `priority` `0.5`, `changefreq` `daily`
 - Logic:
   - brand meta title replaces only `<title>`, not the H1 (see plugin docblock); overview page uses the config meta title
-  - `CanonicalUrlFix` rewrites `brands/index/all` and `brands/index/index/brand/<name>` in any generated URL to the configured route
+  - `CanonicalUrlFix` rewrites `brands/index/all` and `brands/index/index/brand/<name>` in any generated URL to the configured route; route parameters after the brand name (filters, sorting, paging) are moved into the query string, current query values win, and `_query` keys set to `null` are dropped (MGS-5910)
   - sitemap lists the overview page and enabled brands whose URL key does not start with `/`
   - store switcher replaces the source store's route segment with the target store's
 - Gotchas:
@@ -148,5 +148,6 @@ Adds a `brands` EAV entity managed under Catalog > Brands (UI-component grid, fo
 ## Tests
 
 - `Test/Integration/`: router and changed route, brand page with filter and pager URLs, overview page and SEO meta tags, admin save (required fields, unique URL key, store scope) and upload, repository CRUD, product option cleanup on delete, sitemap links, body class observer, form modifier groups and URL key import
+- `Test/Unit/Plugin/Framework/UrlInterface/CanonicalUrlFixTest.php`: canonical brand URLs with filters, sorting, escaping and removed filters
 - `vendor/bin/phing tests:integration -Dfolder=vendor/creativestyle/magesuite-brand-management/Test/Integration/` (run as in `mgs-cli`)
 - Not covered: safety regulations, autocomplete/flyout, indexer, store switcher, REST API
