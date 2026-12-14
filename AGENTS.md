@@ -68,7 +68,7 @@ Adds a store-scoped EAV entity "brand" (name, URL key, icons, descriptions, SEO 
   - `hide_headline` brand attribute hides the headline through `ViewModel/Category/Headline.php` and `templates/category/headline.phtml` (overrides `category.page.headline` from `MageSuite_ThemeHelpers`)
 - Gotchas:
   - Router sortOrder 21 runs after the URL rewrite router (20) and before standard (30); a URL rewrite with the same prefix wins
-  - `Plugin/Framework/UrlInterface/CanonicalUrlFix.php` is a global `afterGetUrl` plugin (`etc/di.xml`, sortOrder 10): it runs on every URL built in every area and rewrites `brands/index/all` and `brands/index/index/brand/<name>` to the configured route
+  - `Plugin/Framework/UrlInterface/CanonicalUrlFix.php` is a global `afterGetUrl` plugin (`etc/di.xml`, sortOrder 10): it runs on every URL built in every area and rewrites `brands/index/all` and `brands/index/index/brand/<name>` to the configured route; route parameters after the brand name (filters, sorting, paging) are moved into the query string, current query values win, and `_query` keys set to `null` are dropped (MGS-5910)
   - `Plugin/Framework/View/Page/Config/Renderer/AddBrandMetaTitle.php` (frontend, no sortOrder) replaces the `<title>` tag instead of the page title, so the H1 keeps the brand name
   - The theme (`theme-creativeshop/src/MageSuite_BrandManagement/`) overrides `all.phtml` and `brands_index_all.xml`
 
@@ -166,6 +166,7 @@ Adds a store-scoped EAV entity "brand" (name, URL key, icons, descriptions, SEO 
 
 - Integration tests in `Test/Integration/` cover: admin save (default and store scope, with/without `use_config`), upload, router and changed route, brand page and filters, pager URLs, overview page meta tags, `All` block grouping, sitemap links, resource save/delete (including clearing product `brand` values), group identifier body class
 - Unit test `Test/Unit/Model/Brands/DataProviderTest.php`: form meta references only existing containers
-- Not covered: REST API, search index / autocomplete / results tab, checkout and minicart plugins, safety regulations plugins, store switcher, canonical URL plugin
+- Unit test `Test/Unit/Plugin/Framework/UrlInterface/CanonicalUrlFixTest.php`: canonical brand URLs with filters, sorting, escaping and removed filters
+- Not covered: REST API, search index / autocomplete / results tab, checkout and minicart plugins, safety regulations plugins, store switcher
 - Tests use docblock annotations (`@magentoDataFixture`, `@magentoAppArea`), not PHP attributes
 - Run: `vendor/bin/phing tests:integration -Dfolder=vendor/creativestyle/magesuite-brand-management/Test/Integration/` (see `mgs-cli` skill)
