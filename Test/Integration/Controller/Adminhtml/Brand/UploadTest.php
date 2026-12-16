@@ -4,74 +4,65 @@ declare(strict_types=1);
 
 namespace MageSuite\BrandManagement\Test\Integration\Controller\Adminhtml\Brand;
 
-/**
- * @magentoAppArea adminhtml
- * @SuppressWarnings(PHPMD.Superglobals)
- */
+#[\Magento\TestFramework\Fixture\AppArea('adminhtml')]
 class UploadTest extends \Magento\TestFramework\TestCase\AbstractBackendController
 {
-    protected ?\Magento\Framework\Filesystem $filesystem = null;
+    protected const TMP_FILES_DIRECTORY = __DIR__ . '/../../../_files/tmp/';
+
+    protected ?\Magento\Framework\Filesystem\Directory\ReadInterface $mediaDirectory = null;
 
     protected function setUp(): void
     {
         parent::setUp();
-
-        $this->filesystem = $this->_objectManager->create(\Magento\Framework\Filesystem::class);
+        $this->mediaDirectory = $this->_objectManager->get(\Magento\Framework\Filesystem::class)->getDirectoryRead(\Magento\Framework\App\Filesystem\DirectoryList::MEDIA);
     }
 
-    /**
-     * @magentoDbIsolation disabled
-     * @magentoDataFixture MageSuite_BrandManagement::Test/Integration/_files/brand_image.php
-     */
+    #[\Magento\TestFramework\Fixture\DbIsolation(false)]
+    #[\Magento\TestFramework\Fixture\DataFixture('MageSuite_BrandManagement::Test/Integration/_files/brand_image.php')]
     public function testUploadActionWithCorrectData(): void
     {
-        $_FILES = [ //phpcs:ignore
-            'brand_icon' => [
-                'name' => 'magento_image.jpg',
-                'type' => 'image/jpg',
-                'tmp_name' => __DIR__ . '/../../../_files/tmp/magento_image.jpg',
-                'error' => 0,
-                'size' => 13864
-            ]
-        ];
+        $response = $this->dispatchUpload('magento_image.jpg', self::TMP_FILES_DIRECTORY . 'magento_image.jpg');
 
-        $this->getRequest()->setPostValue(['param_name' => 'brand_icon']);
-        $this->dispatch('backend/brands/brand/newImage');
-
-        $response = json_decode($this->getResponse()->getBody(), true);
-
-        $this->assertTrue(isset($response['name']));
+        $this->assertArrayHasKey('name', $response);
         $this->assertFalse($response['error']);
-
-        $mediaDir = $this->filesystem->getDirectoryRead(\Magento\Framework\App\Filesystem\DirectoryList::MEDIA);
-
-        $path = $mediaDir->getAbsolutePath() . \MageSuite\BrandManagement\Controller\Adminhtml\Brand\NewImage::BRANDS_MEDIA_PATH . DIRECTORY_SEPARATOR . $response['name'];
-        $fileExist = file_exists($path);
-        $this->assertTrue($fileExist);
+        $this->assertTrue($this->mediaDirectory->isFile(sprintf('%s/%s', \MageSuite\BrandManagement\Controller\Adminhtml\Brand\NewImage::BRANDS_MEDIA_PATH, $response['name'])));
     }
 
-    /**
-     * @magentoDbIsolation disabled
-     * @magentoDataFixture MageSuite_BrandManagement::Test/Integration/_files/brand_image.php
-     */
+    #[\Magento\TestFramework\Fixture\DbIsolation(false)]
+    #[\Magento\TestFramework\Fixture\DataFixture('MageSuite_BrandManagement::Test/Integration/_files/brand_image.php')]
     public function testUploadActionWithWrongData(): void
     {
-        $_FILES = [ //phpcs:ignore
-            'brand_icon' => [
-                'name' => 'magento_image.jpg',
-                'type' => 'image/jpg',
-                'tmp_name' => __DIR__ . '/../../../d/_files/tmp/magento_image.jpg',
-                'error' => 0,
-                'size' => 13864
-            ]
-        ];
-
-        $this->getRequest()->setPostValue(['param_name' => 'brand_icon']);
-        $this->dispatch('backend/brands/brand/newImage');
-
-        $response = json_decode($this->getResponse()->getBody(), true);
+        $response = $this->dispatchUpload('magento_image.jpg', self::TMP_FILES_DIRECTORY . 'missing_magento_image.jpg');
 
         $this->assertFalse($response['success']);
         $this->assertNotEmpty($response['error']);
+    }
+
+    #[\Magento\TestFramework\Fixture\DbIsolation(false)]
+    #[\Magento\TestFramework\Fixture\DataFixture('MageSuite_BrandManagement::Test/Integration/_files/brand_image.php')]
+    public function testUploadActionRejectsFileWithExtensionOutsideAllowedList(): void
+    {
+        $response = $this->dispatchUpload('magento_image.pdf', self::TMP_FILES_DIRECTORY . 'magento_image.jpg');
+
+        $this->assertFalse($response['success']);
+        $this->assertFalse($this->mediaDirectory->isExist(sprintf('%s/magento_image.pdf', \MageSuite\BrandManagement\Controller\Adminhtml\Brand\NewImage::BRANDS_MEDIA_PATH)));
+    }
+
+    protected function dispatchUpload(string $fileName, string $tmpName): array
+    {
+        $_FILES = [
+            'brand_icon' => [
+                'name' => $fileName,
+                'type' => 'image/jpg',
+                'tmp_name' => $tmpName,
+                'error' => 0,
+                'size' => 13864,
+            ],
+        ];
+
+        $this->getRequest()->setPostValue(['param_name' => 'brand_icon']);
+        $this->dispatch('backend/brands/brand/newImage');
+
+        return $this->_objectManager->get(\Magento\Framework\Serialize\SerializerInterface::class)->unserialize($this->getResponse()->getBody());
     }
 }

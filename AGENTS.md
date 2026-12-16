@@ -60,7 +60,7 @@ Adds a `brands` EAV entity managed under Catalog > Brands (UI-component grid, fo
   - `Modifier/Eav.php` builds one fieldset per attribute group of the default attribute set (`GetGroupedAttributes`), so a new brand attribute appears once it is assigned to a group; inputs by `frontend_input` (`InputConfig.php`); `content_constructor` inputs are skipped (rendered by the CC fieldset)
   - store view scope: "use default" checkbox per non-global attribute; `Save` unsets values listed in `use_default`; CC JSON comes from request param `components`
   - `Save` checks `::create_brands` for new and `::update_brands` for existing brands (`_isAllowed()`)
-  - image upload (`NewImage`) stores files in `media/brands` and registers them in the media gallery; `brand_url_key` uses JS `view/adminhtml/web/js/form/element/url-key.js`, importing from `brand_name` only for new brands
+  - image upload (`NewImage`) accepts only `Processor\Upload::ALLOWED_EXTENSIONS` (jpg, jpeg, gif, png, svg; Magento `general/file/protected_extensions`, which blocks svg by default, still applies), stores files in `media/brands` and registers them in the media gallery; `brand_url_key` uses JS `view/adminhtml/web/js/form/element/url-key.js`, importing from `brand_name` only for new brands
 - Gotchas:
   - `Delete` and `NewImage` do not implement `HttpPostActionInterface`; the delete button uses `deleteConfirm()` without `data`, i.e. a GET request
   - form layout `brands_brand_edit.xml` loads `MageSuite_ContentConstructorAdmin` assets
@@ -125,7 +125,7 @@ Adds a `brands` EAV entity managed under Catalog > Brands (UI-component grid, fo
 
 - Entry: `etc/webapi.xml` `/V1/brands` POST/GET/PUT, `/V1/brands/:id` DELETE; CLI `magesuite:brand:sync-media-gallery` (`Console/Command/SyncMediaGallery.php` → `Service/SyncMediaGallery.php`)
 - Logic:
-  - POST/PUT accept base64 images (`Model/Brands/Processor/Upload.php`) saved to `media/brands`
+  - POST/PUT accept base64 images (`Model/Brands/Processor/Upload.php`) saved to `media/brands`; the file extension comes from the validated image MIME type (jpg, gif, png), not from the sent file name; the decoded file is saved with `Magento\Framework\Api\Uploader` (as core `ImageProcessor` does), because the MediaStorage uploader rejects files not sent by HTTP upload (`is_uploaded_file()`)
   - CLI syncs `media/brands` files (jpg, jpeg, gif, png; batches of 100) into `media_gallery_asset`, needed by the admin image preview (`Modifier/Image.php` reads assets by path)
   - `config.xml` adds `brands` to allowed media gallery image folders
 - Gotchas:

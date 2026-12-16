@@ -28,6 +28,7 @@ class NewImage extends \Magento\Backend\App\Action
         try {
             $fieldId = $this->getFieldId();
             $uploader = $this->uploaderFactory->create(['fileId' => $fieldId]);
+            $uploader->setAllowedExtensions(\MageSuite\BrandManagement\Model\Brands\Processor\Upload::ALLOWED_EXTENSIONS);
             $uploader->setAllowRenameFiles(true);
             $uploader->setFilesDispersion(false);
 
