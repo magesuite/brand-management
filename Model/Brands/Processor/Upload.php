@@ -6,10 +6,20 @@ namespace MageSuite\BrandManagement\Model\Brands\Processor;
 
 class Upload
 {
+    public const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'gif', 'png', 'svg'];
+
+    protected const MIME_TYPE_EXTENSION_MAP = [
+        'image/jpg' => 'jpg',
+        'image/jpeg' => 'jpg',
+        'image/gif' => 'gif',
+        'image/png' => 'png',
+    ];
+
     public function __construct(
         protected \Magento\Framework\Filesystem $filesystem,
         protected \Magento\Framework\Api\ImageContentValidatorInterface $imageContentValidator,
-        protected \Magento\MediaStorage\Model\File\UploaderFactory $uploaderFactory,
+        protected \Magento\Framework\Api\UploaderFactory $uploaderFactory,
+        protected \Magento\Framework\Filesystem\Io\File $fileIo,
     ) {}
 
     /**
@@ -22,7 +32,9 @@ class Upload
     {
         $fileAttributes = $this->prepareUploadBase64Encoded($imageData);
 
-        $uploader = $this->uploaderFactory->create(['fileId' => $fileAttributes]);
+        $uploader = $this->uploaderFactory->create();
+        $uploader->processFileAttributes($fileAttributes);
+        $uploader->setAllowedExtensions(self::ALLOWED_EXTENSIONS);
         $uploader->setAllowRenameFiles(true);
         $uploader->setFilesDispersion(false);
 
@@ -55,7 +67,7 @@ class Upload
 
         $fileContent = @base64_decode($imageData->getBase64EncodedData(), true); // phpcs:ignore
         $tmpDirectory = $this->filesystem->getDirectoryWrite(\Magento\Framework\App\Filesystem\DirectoryList::SYS_TMP);
-        $fileName = $imageData->getName();
+        $fileName = $this->getFileName($imageData);
         $tmpFileName = bin2hex(random_bytes(4));
         $tmpDirectory->writeFile($tmpFileName, $fileContent);
 
@@ -63,5 +75,16 @@ class Upload
             'tmp_name' => $tmpDirectory->getAbsolutePath() . $tmpFileName,
             'name' => $fileName,
         ];
+    }
+
+    protected function getFileName(\MageSuite\BrandManagement\Api\Data\BrandImagesInterface $imageData): string
+    {
+        $extension = self::MIME_TYPE_EXTENSION_MAP[(string)$imageData->getType()] ?? null;
+
+        if ($extension === null) {
+            throw new \Magento\Framework\Exception\InputException(__('Cannot recognize image extension.'));
+        }
+
+        return sprintf('%s.%s', $this->fileIo->getPathInfo((string)$imageData->getName())['filename'], $extension);
     }
 }
