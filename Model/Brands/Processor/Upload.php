@@ -1,151 +1,124 @@
 <?php
+
+declare(strict_types=1);
+
 namespace MageSuite\BrandManagement\Model\Brands\Processor;
 
 class Upload
 {
-    protected $mimeTypeExtensionMap = [
+    public const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'gif', 'png', 'svg'];
+
+    protected const MIME_TYPE_EXTENSION_MAP = [
         'image/jpg' => 'jpg',
         'image/jpeg' => 'jpg',
         'image/gif' => 'gif',
         'image/png' => 'png',
     ];
-    /**
-     * @var \Magento\Framework\Api\ImageContentValidatorInterface
-     */
-    protected $imageContentValidator;
-    /**
-     * @var \Psr\Log\LoggerInterface
-     */
-    protected $logger;
-    /**
-     * @var \Magento\Framework\App\Filesystem\DirectoryList
-     */
-    protected $directoryList;
-    /**
-     * @var \Magento\Framework\Filesystem
-     */
-    protected $filesystem;
-    /**
-     * @var \Magento\Store\Model\StoreManagerInterface
-     */
-    protected $storeManager;
-    /**
-     * @var \MageSuite\BrandManagement\Model\BrandsFactory
-     */
-    protected $brand;
-    /**
-     * @var \Magento\Framework\Api\Uploader
-     */
-    protected $uploader;
+
+    protected const FILE_IDS = ['brand_icon', 'brand_additional_icon'];
+
+    protected const TMP_FILE_PREFIX_LENGTH = 7;
 
     public function __construct(
-        \Magento\Framework\App\Filesystem\DirectoryList $directoryList,
-        \Magento\Framework\Filesystem $filesystem,
-        \Magento\Store\Model\StoreManagerInterface $storeManager,
-        \MageSuite\BrandManagement\Model\BrandsFactory $brand,
-        \Magento\Framework\Api\ImageContentValidatorInterface $imageContentValidator,
-        \Psr\Log\LoggerInterface $logger,
-        \Magento\Framework\Api\Uploader $uploader
-    )
-    {
-        $this->directoryList = $directoryList;
-        $this->filesystem = $filesystem;
-        $this->storeManager = $storeManager;
-        $this->brand = $brand;
-        $this->imageContentValidator = $imageContentValidator;
-        $this->logger = $logger;
-        $this->uploader = $uploader;
+        protected \Magento\Framework\Filesystem $filesystem,
+        protected \MageSuite\BrandManagement\Model\BrandsFactory $brand,
+        protected \Magento\Framework\Api\ImageContentValidatorInterface $imageContentValidator,
+        protected \Psr\Log\LoggerInterface $logger,
+        protected \Magento\Framework\Api\Uploader $uploader,
+        protected \Magento\Framework\App\RequestInterface $request,
+        protected \Magento\Framework\Math\Random $random,
+        protected \Magento\Framework\Filesystem\Io\File $fileIo
+    ) {
     }
 
-    public function processUpload($imageData = null)
+    public function processUpload(?\Magento\Framework\Api\Data\ImageContentInterface $imageData = null): string|array|false
     {
-        if($imageData) {
-            $fileAttributes = $this->prepareUploadBase64Encoded($imageData);
-        } else {
-            $fileAttributes = $this->prepareUploadImage();
-        }
+        $fileAttributes = $imageData ? $this->prepareUploadBase64Encoded($imageData) : $this->prepareUploadImage();
 
         try {
-            $this->uploader->processFileAttributes($fileAttributes);
-            $this->uploader->setFilesDispersion(false);
-            $this->uploader->setFilenamesCaseSensitivity(false);
-            $this->uploader->setAllowRenameFiles(true);
-            $destinationFolder = $this->filesystem->getDirectoryRead(\Magento\Framework\App\Filesystem\DirectoryList::MEDIA)
-                ->getAbsolutePath('brands/');
-            $result = $this->uploader->save($destinationFolder, $fileAttributes['name']);
+            $result = $this->saveFile($fileAttributes);
 
-            if($imageData){
+            if ($imageData) {
                 return $this->uploader->getUploadedFileName();
-            } else {
-                $imagePath = $this->uploader->getUploadedFileName();
-                if (!$result) {
-                    throw new \Magento\Framework\Exception\LocalizedException(
-                        __('File can not be saved to the destination folder.')
-                    );
-                }
-
-                $result['tmp_name'] = str_replace('\\', '/', $result['tmp_name']);
-                $result['path'] = str_replace('\\', '/', $result['path']);
-
-                $result['url'] = $this->brand->create()->getBrandIconUrl($imagePath);
-
-                $result['name'] = $result['file'];
-
-                return $result;
             }
-        } catch (\Exception $e) {
 
+            return $this->prepareResult($result);
+        } catch (\Exception $e) {
             $this->logger->critical($e);
         }
 
         return false;
     }
 
-    public function prepareUploadImage()
+    public function prepareUploadImage(): array
     {
-        if (isset($_FILES['brand_icon'])) {
-            $result = ['tmp_name' => $_FILES['brand_icon']['tmp_name'], 'name' => $_FILES['brand_icon']['name']];
+        $result = null;
+
+        foreach (self::FILE_IDS as $fileId) {
+            $file = $this->request->getFiles($fileId);
+            $result = $file ? ['tmp_name' => $file['tmp_name'], 'name' => $file['name']] : $result;
         }
 
-        if (isset($_FILES['brand_additional_icon'])) {
-            $result = ['tmp_name' => $_FILES['brand_additional_icon']['tmp_name'], 'name' => $_FILES['brand_additional_icon']['name']];
-        }
-
-        return $result ?? ['error' => __('Image file has been not uploaded'), 'errorcode' => __('Image file has been not uploaded')];;
+        return $result ?? ['error' => __('Image file has been not uploaded'), 'errorcode' => __('Image file has been not uploaded')];
     }
 
-    public function prepareUploadBase64Encoded($imageData)
+    public function prepareUploadBase64Encoded(\Magento\Framework\Api\Data\ImageContentInterface $imageData): array
     {
         if (!$this->imageContentValidator->isValid($imageData)) {
-            throw new \Magento\Framework\Exception\InputException(new \Magento\Framework\Phrase('The image content is invalid. Verify the content and try again.'));
+            throw new \Magento\Framework\Exception\InputException(__('The image content is invalid. Verify the content and try again.'));
         }
 
-        $fileContent = @base64_decode($imageData->getBase64EncodedData(), true);
+        $fileContent = base64_decode($imageData->getBase64EncodedData(), true);
         $tmpDirectory = $this->filesystem->getDirectoryWrite(\Magento\Framework\App\Filesystem\DirectoryList::SYS_TMP);
         $fileName = $this->getFileName($imageData);
-        $tmpFileName = substr(md5(rand()), 0, 7) . '.' . $fileName;
+        $tmpFileName = sprintf('%s.%s', $this->random->getRandomString(self::TMP_FILE_PREFIX_LENGTH), $fileName);
         $tmpDirectory->writeFile($tmpFileName, $fileContent);
 
         return [
             'tmp_name' => $tmpDirectory->getAbsolutePath() . $tmpFileName,
-            'name' => $fileName
+            'name' => $fileName,
         ];
     }
 
-    protected function getFileName($imageContent)
+    protected function saveFile(array $fileAttributes): array|false
     {
-        $fileName = $imageContent->getName();
-        if (!pathinfo($fileName, PATHINFO_EXTENSION)) {
-            if (!$imageContent->getType() || !$this->getMimeTypeExtension($imageContent->getType())) {
-                throw new \Magento\Framework\Exception\InputException(new \Magento\Framework\Phrase('Cannot recognize image extension.'));
-            }
-            $fileName .= '.' . $this->getMimeTypeExtension($imageContent->getType());
-        }
-        return $fileName;
+        $this->uploader->processFileAttributes($fileAttributes);
+        $this->uploader->setAllowedExtensions(self::ALLOWED_EXTENSIONS);
+        $this->uploader->setFilesDispersion(false);
+        $this->uploader->setFilenamesCaseSensitivity(false);
+        $this->uploader->setAllowRenameFiles(true);
+        $destinationFolder = $this->filesystem->getDirectoryRead(\Magento\Framework\App\Filesystem\DirectoryList::MEDIA)->getAbsolutePath('brands/');
+
+        return $this->uploader->save($destinationFolder, $fileAttributes['name'] ?? null);
     }
 
-    protected function getMimeTypeExtension($mimeType)
+    protected function prepareResult(array|false $result): array
     {
-        return $this->mimeTypeExtensionMap[$mimeType] ?? '';
+        if (!$result) {
+            throw new \Magento\Framework\Exception\LocalizedException(__('File can not be saved to the destination folder.'));
+        }
+
+        $result['tmp_name'] = str_replace('\\', '/', $result['tmp_name']);
+        $result['path'] = str_replace('\\', '/', $result['path']);
+        $result['url'] = $this->brand->create()->getBrandIconUrl($this->uploader->getUploadedFileName());
+        $result['name'] = $result['file'];
+
+        return $result;
+    }
+
+    protected function getFileName(\Magento\Framework\Api\Data\ImageContentInterface $imageContent): string
+    {
+        $extension = $this->getMimeTypeExtension((string)$imageContent->getType());
+
+        if (!$extension) {
+            throw new \Magento\Framework\Exception\InputException(__('Cannot recognize image extension.'));
+        }
+
+        return sprintf('%s.%s', $this->fileIo->getPathInfo((string)$imageContent->getName())['filename'], $extension);
+    }
+
+    protected function getMimeTypeExtension(string $mimeType): string
+    {
+        return self::MIME_TYPE_EXTENSION_MAP[$mimeType] ?? '';
     }
 }
