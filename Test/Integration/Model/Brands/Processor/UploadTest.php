@@ -18,7 +18,7 @@ class UploadTest extends \PHPUnit\Framework\TestCase
     public function testBase64UploadTakesExtensionFromImageTypeInsteadOfFileName(): void
     {
         $imageData = $this->objectManager->create(\MageSuite\BrandManagement\Api\Data\BrandImagesInterface::class);
-        $imageData->setName('brand_icon.pdf');
+        $imageData->setName('brand_icon.png');
         $imageData->setType('image/jpeg');
         $imageData->setBase64EncodedData(base64_encode($this->objectManager->get(\Magento\Framework\Filesystem\Driver\File::class)->fileGetContents(self::IMAGE_PATH)));
 
