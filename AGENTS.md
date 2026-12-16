@@ -49,7 +49,7 @@ Adds a store-scoped EAV entity "brand" (name, URL key, icons, descriptions, SEO 
   - `DataProvider::getMeta()` hides the `use_config.*` checkboxes on the default scope via a hard-coded group list
   - `Validator/BrandParams.php`: `brand_name` and `brand_url_key` required; `Save::validateParameters()` rejects a name or URL key already used in the same store
   - URL key is transliterated unless it is an external URL or starts with `/`
-  - Icons are uploaded to `pub/media/brands/` by `Model/Brands/Processor/Upload.php` (reads `$_FILES['brand_icon'|'brand_additional_icon']`)
+  - Icons are uploaded to `pub/media/brands/` by `Model/Brands/Processor/Upload.php` (reads request files `brand_icon` / `brand_additional_icon`); only `Upload::ALLOWED_EXTENSIONS` (jpg, jpeg, gif, png, svg) are accepted, SVG content is not sanitised
 - Gotchas:
   - `Edit` registers the brand in the registry as `brand`; `MageSuite\ContentConstructorAdmin\Model\ConfigurationProvider\Brand` reads it for module versions below 2.0.0
   - `Delete` is a GET action called through `deleteConfirm()` without POST data
@@ -138,7 +138,7 @@ Adds a store-scoped EAV entity "brand" (name, URL key, icons, descriptions, SEO 
 
 - Entry: `etc/webapi.xml`: `POST /V1/brands` (`create`), `GET /V1/brands` (`getAllBrands`), `PUT /V1/brands` (`update`), `DELETE /V1/brands/:id` (`deleteById`), each with its own ACL resource
 - Logic:
-  - Icons are sent base64 in `brand_icon_encoded_data` / `brand_additional_icon_encoded_data` (`Api/Data/BrandImagesInterface`) and saved through `Processor/Upload::processUpload()`
+  - Icons are sent base64 in `brand_icon_encoded_data` / `brand_additional_icon_encoded_data` (`Api/Data/BrandImagesInterface`) and saved through `Processor/Upload::processUpload()`; the file extension comes from the validated image MIME type (jpg, gif, png), not from the sent file name
   - API saves set `is_api = true`, which skips the `use_config` filtering: all sent data is written to the store from the request's store code
   - `update()` loads the brand in the current store and merges the sent data before saving
 - Gotchas:
